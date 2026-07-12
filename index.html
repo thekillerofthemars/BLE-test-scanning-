@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BLE Scooter Scanner</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        button { padding: 15px 25px; font-size: 18px; margin: 10px; }
+        #log { margin-top: 20px; white-space: pre-wrap; background: #f4f4f4; padding: 15px; border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <h1>BLE Scanner for Scooter1</h1>
+    <button onclick="scanForScooter()">Start BLE Scan</button>
+    <div id="log"></div>
+
+    <script>
+        const logElement = document.getElementById('log');
+
+        function log(message) {
+            const time = new Date().toLocaleTimeString();
+            logElement.textContent += `[${time}] ${message}\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+
+        async function scanForScooter() {
+            log("Starter BLE-skanning...");
+
+            try {
+                const device = await navigator.bluetooth.requestDevice({
+                    filters: [
+                        { name: "Scooter1" },      // Eksakt navn
+                        { name: "scooter1" }       // Eksakt navn (små bokstaver)
+                        // Alternativt: bruk namePrefix hvis navnet kan variere
+                        // { namePrefix: "Scooter" }
+                    ],
+                    optionalServices: [] // Legg til service UUID-er her hvis du skal kommunisere senere
+                });
+
+                log(`Fant enhet: ${device.name} (${device.id})`);
+
+                // Koble til GATT-server (hvis du vil lese/skrive data)
+                const server = await device.gatt.connect();
+                log("Tilkoblet til enheten!");
+
+                // Her kan du legge til kode for å hente services/characteristics
+
+            } catch (error) {
+                if (error.name === 'NotFoundError') {
+                    log("Ingen Scooter1/scooter1 funnet i nærheten.");
+                } else {
+                    log("Feil: " + error.message);
+                }
+            }
+        }
+
+        // Sjekk om Web Bluetooth støttes
+        if (!navigator.bluetooth) {
+            log("Web Bluetooth API støttes ikke i denne nettleseren.");
+        }
+    </script>
+</body>
+</html>
