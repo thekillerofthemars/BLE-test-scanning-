@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BLE Scooter Scanner</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        button { padding: 15px 25px; font-size: 18px; margin: 10px; cursor: pointer; }
+        #log { margin-top: 20px; white-space: pre-wrap; background: #f4f4f4; padding: 15px; border-radius: 8px; max-height: 400px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <h1>BLE Scanner for Scooter1</h1>
+    <button onclick="scanForScooter()">Start BLE-skanning</button>
+    <div id="log"></div>
+
+    <script>
+        const logElement = document.getElementById('log');
+        let connectedDevice = null;
+
+        // Oppdatert logg-funksjon for å matche ønsket format: [TID] >> MELDING
+        function log(message) {
+            const time = new Date().toLocaleTimeString();
+            logElement.textContent += `[${time}] >> ${message}\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+
+        async function scanForScooter() {
+            log("Starter BLE-skanning...");
+
+            try {
+                // Her kan du legge inn spesifikke UUID-er hvis du finner dem via en app som nRF Connect
+                const scooterCustomServices = [];
+
+                const device = await navigator.bluetooth.requestDevice({
+                    filters: [
+                        { name: "Scooter1" },
+                        { name: "scooter1" }
+                    ],
+                    optionalServices: ['generic_access', 'generic_attribute', ...scooterCustomServices] 
+                });
+
+                connectedDevice = device;
+                log(`Fant enhet: ${device.name} (${device.id})`);
+
+                log("Kobler til GATT-server...");
+                const server = await device.gatt.connect();
+                log("Tilkoblet til enheten!");
+
+                log("Henter tjenester (services)...");
+                const services = await server.getPrimaryServices();
+                log(`Fant ${services.length} tilgjengelige tjeneste(r).`);
+
+                for (const service of services) {
+                    log(`--- Tjeneste (Service) UUID: ${service.uuid} ---`);
+                    
+                    try {
+                        const characteristics = await service.getCharacteristics();
+                        
+                        for (const characteristic of characteristics) {
+                            const props = [];
+                            if (characteristic.properties.read) props.push("Read");
+                            if (characteristic.properties.write) props.push("Write");
+                            if (characteristic.properties.notify) props.push("Notify");
+                            if (characteristic.properties.indicate) props.push("Indicate");
+
+                            log(`  -> Karakteristikk UUID: ${characteristic.uuid} [${props.join(", ")}]`);
+                        }
+                    } catch (charError) {
+                        log(`  [Kunne ikke hente karakteristikker: ${charError.message}]`);
+                    }
+                }
+
+            } catch (error) {
+                if (error.name === 'NotFoundError') {
+                    log("Ingen Scooter1/scooter1 funnet i nærheten.");
+                } else {
+                    log("Feil: " + error.message);
+                }
+            } finally {
+                if (connectedDevice && connectedDevice.gatt.connected) {
+                    connectedDevice.gatt.disconnect();
+                    log("Skanning fullført. Koblet fra enheten.");
+                }
+            }
+        }
+
+        if (!navigator.bluetooth) {
+            log("Web Bluetooth API støttes ikke i denne nettleseren (krever HTTPS/localhost i Chrome/Edge).");
+        }
+    </script>
+</body>
+</html>
