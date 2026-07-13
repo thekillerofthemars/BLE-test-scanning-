@@ -13,6 +13,7 @@
 <body>
     <h1>BLE Scanner for Scooter1</h1>
     <button onclick="scanForScooter()">Start BLE Scan</button>
+    <button onclick="clearLog()">Tøm Logg</button>
     <div id="log"></div>
 
     <script>
@@ -24,35 +25,64 @@
             logElement.scrollTop = logElement.scrollHeight;
         }
 
+        function clearLog() {
+            logElement.textContent = '';
+            log(">> Loggen ble tømt.");
+        }
+
         async function scanForScooter() {
-            log("Starter BLE-skanning...");
+            log(">> Starter BLE-skanning...");
 
             try {
                 const device = await navigator.bluetooth.requestDevice({
                     filters: [
-                        { name: "Scooter1" },      // Eksakt navn
-                        { name: "scooter1" }       // Eksakt navn (små bokstaver)
-                        // Alternativt: bruk namePrefix hvis navnet kan variere
-                        // { namePrefix: "Scooter" }
+                        { name: "Scooter1" }   // Kun Scooter1
                     ],
-                    optionalServices: [] // Legg til service UUID-er her hvis du skal kommunisere senere
+                    optionalServices: [] 
                 });
 
-                log(`Fant enhet: ${device.name} (${device.id})`);
+                log(">> Fant enhet: ${device.name}");
+                log(`>> UUID / Device ID: ${device.id}`);
 
-                // Koble til GATT-server (hvis du vil lese/skrive data)
+                // Koble til GATT-server
                 const server = await device.gatt.connect();
-                log("Tilkoblet til enheten!");
+                log(">>Tilkoblet til enheten!");
 
-                // Her kan du legge til kode for å hente services/characteristics
+                // Hent services og characteristics
+                log(">> Henter services og characteristics...");
+
+                const services = await server.getPrimaryServices();
+                log(`>> Fant ${services.length} primære services`);
+
+                for (const service of services) {
+                    log(`>> Service UUID: ${service.uuid}`);
+                    
+                    try {
+                        const characteristics = await service.getCharacteristics();
+                        for (const char of characteristics) {
+                            log(`  └─ Characteristic UUID: ${char.uuid} (Properties: ${getCharProperties(char)})`);
+                        }
+                    } catch (e) {
+                        log(`  └─ Kunne ikke lese characteristics for denne servicen`);
+                    }
+                }
 
             } catch (error) {
                 if (error.name === 'NotFoundError') {
-                    log("Ingen Scooter1/scooter1 funnet i nærheten.");
+                    log(">> Ingen Scooter1 funnet i nærheten.");
                 } else {
-                    log("Feil: " + error.message);
+                    log(">> Feil: " + error.message);
                 }
             }
+        }
+
+        function getCharProperties(characteristic) {
+            let props = [];
+            if (characteristic.properties.read) props.push("read");
+            if (characteristic.properties.write) props.push("write");
+            if (characteristic.properties.notify) props.push("notify");
+            if (characteristic.properties.indicate) props.push("indicate");
+            return props.length ? props.join(", ") : "none";
         }
 
         // Sjekk om Web Bluetooth støttes
